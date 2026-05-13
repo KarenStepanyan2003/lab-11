@@ -1,0 +1,276 @@
+Լաբորատոր աշխատանք 11
+
+Ծրագրային կոդի Obfuscation մեթոդներ
+
+⸻
+
+Ներածություն
+
+Այս լաբորատոր աշխատանքում ուսումնասիրվում են ծրագրային կոդի obfuscation մեթոդներ, որոնք օգտագործվում են reverse engineering-ը, static analysis-ը և debugging-ը բարդացնելու նպատակով։
+Obfuscation-ը ծրագրային կոդի թաքցման տեխնիկա է, որի նպատակն է դժվարացնել ծրագրի ներքին կառուցվածքի և տրամաբանության վերլուծությունը։
+
+Այս աշխատանքում ուսումնասիրվում են երկու հիմնական մեթոդներ՝
+
+Argument Count Obfuscation
+Code Scattering in Memory
+
+ԹԵՄԱ 1․ Argument Count Obfuscation
+
+Նկարագրություն
+
+Այս մեթոդի դեպքում ֆունկցիան իրականում օգտագործում է քիչ պարամետրեր, սակայն հայտարարվում է՝
+
+ավելորդ պարամետրերով
+թաքնված (encoded) պարամետրերով
+կամ միավորված (packed) ձևով
+
+Այս մոտեցումը բարդացնում է reverse engineering-ը և վերլուծողին շփոթեցնում է։
+
+Նպատակներ
+
+Վերլուծողին շփոթեցնել
+Թաքցնել իրական լոգիկան
+Բարդացնել disassembler-ների աշխատանքը
+Դժվարացնել malware analysis-ը
+
+Հիմնական մեթոդներ
+
+1. Dummy Parameters
+
+Ֆունկցիան ստանում է ավելորդ պարամետրեր, որոնք իրականում չեն օգտագործվում։
+++ Օրինակ
+
+#include <iostream>
+using namespace std;
+
+int obf_add(int a, int b, int fake1, int fake2) {
+    // fake parameters are ignored
+    return a + b;
+}
+
+int main() {
+    cout << obf_add(5, 3, 999, 12345) << endl;
+}
+Բացատրություն
+Ֆունկցիան իրականում օգտագործում է միայն a և b պարամետրերը։
+fake1 և fake2 պարամետրերը ավելացվել են միայն կոդը խճճելու համար։
+
+2. Packed Parameters
+Մի քանի արժեք պահվում են մեկ փոփոխականի մեջ։
+C++ Օրինակ
+
+#include <iostream>
+using namespace std;
+
+// a և b պահվում են մեկ int-ում
+int obf_add(int packed) {
+    int a = (packed >> 16) & 0xFFFF;
+    int b = packed & 0xFFFF;
+
+    return a + b;
+}
+
+int main() {
+    int a = 5, b = 3;
+
+    int packed = (a << 16) | b;
+
+    cout << obf_add(packed) << endl;
+}
+Բացատրություն
+
+Այս դեպքում երկու արժեքները պահվում են մեկ integer փոփոխականի մեջ։
+Bitwise գործողությունների միջոցով տվյալները վերականգնվում են runtime-ի ընթացքում։
+
+3. Variadic Functions
+
+Օգտագործվում են փոփոխական քանակի պարամետրեր։
+C++ Օրինակ
+
+#include <iostream>
+#include <cstdarg>
+
+using namespace std;
+
+int obf_add(int count, ...) {
+    va_list args;
+    va_start(args, count);
+
+    int a = va_arg(args, int);
+    int b = va_arg(args, int);
+
+    va_end(args);
+
+    return a + b;
+}
+
+int main() {
+    cout << obf_add(2, 5, 3) << endl;
+}
+Բացատրություն
+Ֆունկցիան օգտագործում է ... syntax-ը, որի պատճառով իրական պարամետրերի քանակը դժվար է հասկանալ։
+Python Օրինակներ
+Dummy + Hidden Parameters
+
+def obf_add(a, b, *args):
+    # args ignored
+    return a + b
+
+print(obf_add(5, 3, 999, 888, 777))
+
+def obf_add(packed):
+    a = (packed >> 16) & 0xFFFF
+    b = packed & 0xFFFF
+
+    return a + b
+
+packed = (5 << 16) | 3
+
+print(obf_add(packed))
+Օգտագործման դեպքեր
+
+Argument Count Obfuscation-ը օգտագործվում է՝
+
+Crackme ծրագրերում
+License check համակարգերում
+Malware obfuscation-ում
+Protected software-ում
+
+ԹԵՄԱ 2․ Code Scattering in Memory
+
+Նկարագրություն
+
+Այս մեթոդի դեպքում ծրագրի կոդը պահվում է RAM-ի տարբեր հատվածներում, այլ ոչ թե մեկ ամբողջական տարածքում։
+
+Այն թույլ է տալիս թաքցնել execution flow-ը և դժվարացնել static analysis-ը։
+
+Նպատակներ
+
+Disassembler-ներին խաբել
+Runtime reconstruction կատարել
+Թաքցնել execution flow-ը
+Բարդացնել debugging-ը
+
+Հիմնական մոտեցումներ
+
+1. Function Pointer Scattering
+
+Ֆունկցիաները կանչվում են function pointer-ների միջոցով։
+
+C++ Օրինակ
+
+#include <iostream>
+using namespace std;
+
+int part1(int x) {
+    return x + 1;
+}
+
+int part2(int x) {
+    return x * 2;
+}
+
+int main() {
+    int (*f1)(int) = part1;
+    int (*f2)(int) = part2;
+
+    int result = f2(f1(5));
+
+    cout << result << endl;
+}
+Բացատրություն
+
+Ֆունկցիաները կանչվում են pointer-ներով, ինչը բարդացնում է execution flow-ի վերլուծությունը։
+
+⸻
+
+2. Dynamic Code Execution
+
+Կոդը ստեղծվում կամ բեռնվում է runtime-ի ընթացքում։
+
+C++ Օրինակ
+
+#include <iostream>
+#include <cstring>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+using namespace std;
+
+int main() {
+
+    unsigned char code[] = {
+        0xB8, 0x05, 0x00, 0x00, 0x00,
+        0xC3
+    };
+
+#ifdef _WIN32
+    void* exec = VirtualAlloc(
+        0,
+        sizeof(code),
+        MEM_COMMIT,
+        PAGE_EXECUTE_READWRITE
+    );
+#else
+    void* exec = malloc(sizeof(code));
+#endif
+
+    memcpy(exec, code, sizeof(code));
+
+    int (*func)() = (int(*)())exec;
+
+    cout << func() << endl;
+
+    return 0;
+}
+Բացատրություն
+
+Այս օրինակում machine code-ը պահվում է byte array-ում և կատարվում runtime-ի ընթացքում։
+
+Python Օրինակներ
+
+Function Dispatch
+
+def part1(x):
+    return x + 1
+
+def part2(x):
+    return x * 2
+
+functions = [part1, part2]
+
+result = functions[1](functions[0](5))
+
+print(result)
+Dynamic Code Execution
+
+code_part1 = "x = 5"
+code_part2 = "y = x + 2"
+code_part3 = "print(y)"
+
+exec(code_part1)
+exec(code_part2)
+exec(code_part3)
+Օգտագործման դեպքեր
+
+Memory Scattering-ը օգտագործվում է՝
+
+Packers-ում
+Malware loaders-ում
+Protected software-ում
+Advanced obfuscation systems-ում
+
+Եզրակացություն
+
+Այս լաբորատոր աշխատանքում ուսումնասիրվեցին obfuscation-ի երկու կարևոր մեթոդներ՝
+
+Argument Count Obfuscation
+
+Թաքցնում է ֆունկցիայի իրական պարամետրերը և բարդացնում է տվյալների կառուցվածքի վերլուծությունը։
+Code Scattering in Memory
+
+Թաքցնում է execution flow-ը և դժվարացնում է ծրագրի աշխատանքի ուսումնասիրությունը։
+
+Այս մեթոդները լայնորեն օգտագործվում են malware-ներում, packer-ներում և software protection համակարգերում։
